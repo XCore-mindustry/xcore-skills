@@ -114,26 +114,27 @@ class ProfileMenuTest {
 
 ```kotlin
 repositories {
+    mavenCentral()
     maven("https://maven.x-core.org/releases")
-    maven("https://maven.x-core.org/snapshots")
 }
 
 dependencies {
-    testImplementation("org.xcore.testkit:fixtures:0.1.0-SNAPSHOT")
-    testImplementation("org.xcore.testkit:ui:0.1.0-SNAPSHOT")
+    testImplementation("org.xcore.testkit:fixtures:0.3.0")
+    testImplementation("org.xcore.testkit:ui:0.3.0")
 }
 ```
 
-`fixtures` pulls in `core` transitively and declares Mindustry/Arc as `compileOnly`, so it never embeds game engine classes.
+`fixtures` pulls in `core` transitively and declares Mindustry/Arc as `compileOnly`, so it never embeds game engine classes. Released versions are tagged `testkit/vX.Y.Z` in the xcore repository. The plugins' CI rejects `-SNAPSHOT` dependencies and the snapshots repository.
 
-For local work without publishing, add a property-guarded `includeBuild` to the consumer's `settings.gradle.kts` so CI keeps resolving published artifacts by default:
-
-```kotlin
-if (providers.gradleProperty("xcoreTestkitFromSource").orNull.toBoolean()) {
-    includeBuild(file("../mindustry-testkit"))
-}
-```
+The testkit lives in the xcore monorepo (`libs/mindustry-testkit`); it has no build of its own, so `includeBuild` of that directory does not work. To test a consumer against testkit sources, publish them to Maven Local from xcore; consumers list `mavenLocal()` first:
 
 ```bash
-./gradlew test -PxcoreTestkitFromSource=true
+# in xcore
+./gradlew :libs:mindustry-testkit:core:publishToMavenLocal \
+          :libs:mindustry-testkit:fixtures:publishToMavenLocal \
+          :libs:mindustry-testkit:ui:publishToMavenLocal
+# in the plugin
+./gradlew test
 ```
+
+Delete `~/.m2/repository/org/xcore/testkit` afterwards, or the local copy keeps shadowing the released one of the same version.

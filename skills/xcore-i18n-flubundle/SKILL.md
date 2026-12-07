@@ -151,8 +151,8 @@ repositories {
 
 dependencies {
     // XCore ships FluBundle; dependent plugins compile against it
-    compileOnly("com.ospx:flubundle:2.1.3")
-    testImplementation("com.ospx:flubundle:2.1.3")
+    compileOnly("com.ospx:flubundle:2.2.0")
+    testImplementation("com.ospx:flubundle:2.2.0")
 }
 ```
 
