@@ -126,7 +126,10 @@ dependencies {
 
 `fixtures` pulls in `core` transitively and declares Mindustry/Arc as `compileOnly`, so it never embeds game engine classes. Released versions are tagged `testkit/vX.Y.Z` in the xcore repository. The plugins' CI rejects `-SNAPSHOT` dependencies and the snapshots repository.
 
-The testkit lives in the xcore monorepo (`libs/mindustry-testkit`); it has no build of its own, so `includeBuild` of that directory does not work. To test a consumer against testkit sources, publish them to Maven Local from xcore; consumers list `mavenLocal()` first:
+The testkit lives in the xcore monorepo (`libs/mindustry-testkit`); it has no build of its own, so `includeBuild` of that directory does not work. To test a consumer against testkit sources, publish them to Maven Local from xcore. Two things decide whether the tests then use the local copy rather than the release:
+
+- The consumer resolves from `mavenLocal()` first. HexedCore-plugin and xcore-sentinel list it first in `dependencyResolutionManagement`; another consumer must add it there, ahead of the releases repository.
+- The consumer asks for the version the checkout publishes, the `version` in `libs/mindustry-testkit/build.gradle.kts` (0.3.0 at the time of writing). For any other version Gradle finds nothing in Maven Local and quietly takes the release.
 
 ```bash
 # in xcore
@@ -137,4 +140,4 @@ The testkit lives in the xcore monorepo (`libs/mindustry-testkit`); it has no bu
 ./gradlew test
 ```
 
-Delete `~/.m2/repository/org/xcore/testkit` afterwards, or the local copy keeps shadowing the released one of the same version.
+Afterward, delete `org/xcore/testkit` from the Maven Local repository (`~/.m2/repository` unless `localRepository` in Maven's `settings.xml` moves it), or the local copy keeps shadowing the released one of the same version.
