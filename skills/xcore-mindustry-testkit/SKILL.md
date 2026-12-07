@@ -114,26 +114,30 @@ class ProfileMenuTest {
 
 ```kotlin
 repositories {
+    mavenCentral()
     maven("https://maven.x-core.org/releases")
-    maven("https://maven.x-core.org/snapshots")
 }
 
 dependencies {
-    testImplementation("org.xcore.testkit:fixtures:0.1.0-SNAPSHOT")
-    testImplementation("org.xcore.testkit:ui:0.1.0-SNAPSHOT")
+    testImplementation("org.xcore.testkit:fixtures:0.3.0")
+    testImplementation("org.xcore.testkit:ui:0.3.0")
 }
 ```
 
-`fixtures` pulls in `core` transitively and declares Mindustry/Arc as `compileOnly`, so it never embeds game engine classes.
+`fixtures` pulls in `core` transitively and declares Mindustry/Arc as `compileOnly`, so it never embeds game engine classes. Released versions are tagged `testkit/vX.Y.Z` in the xcore repository. The plugins' CI rejects `-SNAPSHOT` dependencies and the snapshots repository.
 
-For local work without publishing, add a property-guarded `includeBuild` to the consumer's `settings.gradle.kts` so CI keeps resolving published artifacts by default:
+The testkit lives in the xcore monorepo (`libs/mindustry-testkit`); it has no build of its own, so `includeBuild` of that directory does not work. To test a consumer against testkit sources, publish them to Maven Local from xcore. Two things decide whether the tests then use the local copy rather than the release:
 
-```kotlin
-if (providers.gradleProperty("xcoreTestkitFromSource").orNull.toBoolean()) {
-    includeBuild(file("../mindustry-testkit"))
-}
-```
+- The consumer resolves from `mavenLocal()` first, in the `repositories` block Gradle actually uses for it. A project that declares its own `repositories`, as in the example above, ignores the settings-level ones under the default `PREFER_PROJECT` mode, so add `mavenLocal()` at the top of that block. HexedCore-plugin and xcore-sentinel declare repositories only in `dependencyResolutionManagement` of `settings.gradle.kts` and already list `mavenLocal()` first there.
+- The consumer asks for the version the checkout publishes, the `version` in `libs/mindustry-testkit/build.gradle.kts` (0.3.0 at the time of writing). For any other version Gradle finds nothing in Maven Local and quietly takes the release.
 
 ```bash
-./gradlew test -PxcoreTestkitFromSource=true
+# in xcore
+./gradlew :libs:mindustry-testkit:core:publishToMavenLocal \
+          :libs:mindustry-testkit:fixtures:publishToMavenLocal \
+          :libs:mindustry-testkit:ui:publishToMavenLocal
+# in the plugin
+./gradlew test
 ```
+
+Afterward, delete the published version from Maven Local, `org/xcore/testkit/{core,fixtures,ui}/<version>`, or the local copy keeps shadowing the released one of the same version; other versions there may belong to other work. Gradle finds Maven Local through the `maven.repo.local` system property, then `localRepository` in `~/.m2/settings.xml`, then in `$M2_HOME/conf/settings.xml`, and otherwise uses `~/.m2/repository`.

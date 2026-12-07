@@ -86,7 +86,7 @@ Delivery methods: `send` (chat), `announce`, `infoMessage`, `hud`, `toast`, `lab
   `sender.format(key, args)` (XCore's `XCoreSender`), which use the session language.
 - A value that depends on the recipient's language: `Localized.by(locale -> teamsLine(alive, locale))`; a `Text`
   argument (`Args.of("reason", Text.of("ban-reason-griefing"))`) is rendered in the same locale. Both still render
-  once per locale in a broadcast. (Monorepo build; dependent plugins with the next release.)
+  once per locale in a broadcast. (Since FluBundle 2.2.0.)
 - `Team` and `UnlockableContent` arguments (`Team.crux`, `UnitTypes.dagger`, `Blocks.router`) render as the
   vanilla name in the recipient's language (`ContentNames.vanilla()`). A `Player` argument renders as `player.name`.
 
@@ -119,28 +119,31 @@ Do not escape values meant to be colored, such as `player.coloredName()`.
 Every plugin keeps a test like this (see `FtlBundleCompilationTest` in each repository):
 
 ```java
-// monorepo build (XCore, TileLogger); dependent plugins with the next release
+// FluBundle 2.2.0: one call for every check
 BundleChecks.of(Path.of("src/main/resources/bundles"))
+        .externalReferences("-xcore")                                      // ids from another plugin's bundle
         .requireKeys(List.of("en", "ru"), keysTheseLocalesMustTranslate)   // optional
         .assertValid();
 
-// released 2.1.3
-CompilationResult compiled = FtlCompiler.compile(Path.of("src/main/resources/bundles"));
+// the compiler and consistency checks one by one; requireKeys has no counterpart here
+CompilationResult compiled = FtlCompiler.builder()
+        .externalReferences("-xcore")
+        .build()
+        .compilePaths(List.of(Path.of("src/main/resources/bundles")));
 assertFalse(compiled.hasErrors(), compiled.formatReport());
 CompilationResult consistent = LocaleConsistencyChecker.check(Path.of("src/main/resources/bundles"), "en");
 assertFalse(consistent.hasErrors(), consistent.formatReport());
 ```
 
-- `FtlCompiler`: syntax errors, unknown functions and options, select expressions without a default. In the
-  monorepo build it also rejects references to messages, terms or attributes the locale does not define and warns
-  about ids defined twice; allow ids from another plugin's bundle with
-  `FtlCompiler.builder().externalReferences("-xcore").build()`. Plugins on the released 2.1.3 get this with the
-  next release.
+- `FtlCompiler`: syntax errors, unknown functions and options, select expressions without a default. Since 2.2.0
+  it also rejects references to messages, terms or attributes the locale does not define and warns about ids
+  defined twice. A plugin whose messages use ids from another plugin's bundle must allow them, with
+  `externalReferences(...)` on `BundleChecks` or `FtlCompiler.builder().externalReferences("-xcore").build()`.
 - `LocaleConsistencyChecker`: a translation using a `$variable` the English message does not is an error;
   dropped variables, orphan keys and untranslated keys are warnings.
 - `KeyConstantsGenerator` generates a class with a constant per key and a typed method per message
   (`BundleKeys.hexedCountdownTick(Object seconds)` returns a `Text`), so a renamed key or a missing argument
-  breaks compilation (see the FluBundle README; typed methods in the monorepo build).
+  breaks compilation (see the FluBundle README; typed methods since 2.2.0).
 
 ## 9. Gradle
 
@@ -151,8 +154,8 @@ repositories {
 
 dependencies {
     // XCore ships FluBundle; dependent plugins compile against it
-    compileOnly("com.ospx:flubundle:2.1.3")
-    testImplementation("com.ospx:flubundle:2.1.3")
+    compileOnly("com.ospx:flubundle:2.2.0")
+    testImplementation("com.ospx:flubundle:2.2.0")
 }
 ```
 
