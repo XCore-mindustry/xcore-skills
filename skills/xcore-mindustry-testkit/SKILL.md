@@ -128,7 +128,7 @@ dependencies {
 
 The testkit lives in the xcore monorepo (`libs/mindustry-testkit`); it has no build of its own, so `includeBuild` of that directory does not work. To test a consumer against testkit sources, publish them to Maven Local from xcore. Two things decide whether the tests then use the local copy rather than the release:
 
-- The consumer resolves from `mavenLocal()` first. HexedCore-plugin and xcore-sentinel list it first in `dependencyResolutionManagement`; another consumer must add it there, ahead of the releases repository.
+- The consumer resolves from `mavenLocal()` first, in the `repositories` block Gradle actually uses for it. A project that declares its own `repositories`, as in the example above, ignores the settings-level ones under the default `PREFER_PROJECT` mode, so add `mavenLocal()` at the top of that block. HexedCore-plugin and xcore-sentinel declare repositories only in `dependencyResolutionManagement` of `settings.gradle.kts` and already list `mavenLocal()` first there.
 - The consumer asks for the version the checkout publishes, the `version` in `libs/mindustry-testkit/build.gradle.kts` (0.3.0 at the time of writing). For any other version Gradle finds nothing in Maven Local and quietly takes the release.
 
 ```bash
@@ -140,4 +140,4 @@ The testkit lives in the xcore monorepo (`libs/mindustry-testkit`); it has no bu
 ./gradlew test
 ```
 
-Afterward, delete `org/xcore/testkit` from the Maven Local repository (`~/.m2/repository` unless `localRepository` in Maven's `settings.xml` moves it), or the local copy keeps shadowing the released one of the same version.
+Afterward, delete the published version from Maven Local, `org/xcore/testkit/{core,fixtures,ui}/<version>`, or the local copy keeps shadowing the released one of the same version; other versions there may belong to other work. Gradle finds Maven Local through the `maven.repo.local` system property, then `localRepository` in `~/.m2/settings.xml`, then in `$M2_HOME/conf/settings.xml`, and otherwise uses `~/.m2/repository`.

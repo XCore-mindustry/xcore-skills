@@ -86,7 +86,7 @@ Delivery methods: `send` (chat), `announce`, `infoMessage`, `hud`, `toast`, `lab
   `sender.format(key, args)` (XCore's `XCoreSender`), which use the session language.
 - A value that depends on the recipient's language: `Localized.by(locale -> teamsLine(alive, locale))`; a `Text`
   argument (`Args.of("reason", Text.of("ban-reason-griefing"))`) is rendered in the same locale. Both still render
-  once per locale in a broadcast. (Monorepo build; dependent plugins with the next release.)
+  once per locale in a broadcast. (Since FluBundle 2.2.0.)
 - `Team` and `UnlockableContent` arguments (`Team.crux`, `UnitTypes.dagger`, `Blocks.router`) render as the
   vanilla name in the recipient's language (`ContentNames.vanilla()`). A `Player` argument renders as `player.name`.
 
@@ -125,8 +125,11 @@ BundleChecks.of(Path.of("src/main/resources/bundles"))
         .requireKeys(List.of("en", "ru"), keysTheseLocalesMustTranslate)   // optional
         .assertValid();
 
-// the same checks one by one
-CompilationResult compiled = FtlCompiler.compile(Path.of("src/main/resources/bundles"));
+// the compiler and consistency checks one by one; requireKeys has no counterpart here
+CompilationResult compiled = FtlCompiler.builder()
+        .externalReferences("-xcore")
+        .build()
+        .compilePaths(List.of(Path.of("src/main/resources/bundles")));
 assertFalse(compiled.hasErrors(), compiled.formatReport());
 CompilationResult consistent = LocaleConsistencyChecker.check(Path.of("src/main/resources/bundles"), "en");
 assertFalse(consistent.hasErrors(), consistent.formatReport());
