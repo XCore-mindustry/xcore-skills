@@ -1,6 +1,6 @@
 ---
 name: xcore-mindustry-concurrency
-description: Rules for thread safety, asynchronous I/O, and non-blocking operations in Mindustry plugins (XCore-plugin, Sentinel, Gamemodes). Use whenever writing database, network, Redis, or heavy computational logic.
+description: Rules for thread safety, asynchronous I/O, and non-blocking operations in Mindustry plugins (XCore, Sentinel, HexedCore and other gamemodes). Use whenever writing database, network, Redis, or heavy computational logic.
 ---
 
 # Mindustry Main Thread Safety & Async Architecture
@@ -38,18 +38,35 @@ mongoCollection.updateOne(Filters.eq("uuid", uuid), Updates.set("pvpRating", rat
 ```
 
 ### 2. Read-Forward with UI Dispatch (Async Helper — 10% of operations)
-When data is genuinely required from storage to render a UI or answer a command:
+When data is genuinely required from storage to render a UI or answer a command, use XCore's
+injected `org.xcore.plugin.concurrent.Async` bean:
 ```java
-// Dispatch off-thread, return to main thread safely:
-Async.forPlayer(player, () -> statsRepository.findProfile(player.uuid()))
-    .thenMain((p, profile) -> {
-        // Automatically checks if player is still connected before invoking!
-        uiService.showProfileMenu(p, profile);
-    })
-    .exceptionally(err -> {
-        player.sendMessage("[scarlet]Failed to load profile: " + err.getMessage());
-    });
+// A blocking query runs on the bounded StorageExecutor (virtual threads behind a semaphore).
+// The continuation runs on the main thread, and only while the same player is still online.
+async.forPlayer(player,
+        () -> statsRepository.findProfile(player.uuid()),
+        (p, profile) -> uiService.showProfileMenu(p, profile),
+        (p, error) -> p.sendMessage("[scarlet]Failed to load profile."));
+
+// An operation that is already async (reactive driver, CompletableFuture): hop only for the result.
+async.onMain(find.resolvePlayerDataAsync(target), (data, error) -> {
+    if (error != null) { /* log, tell the sender */ return; }
+    // main thread
+});
+
+// Off-thread code that only has a game-state mutation to make:
+async.main(() -> Call.sendMessage("..."));
 ```
+`async.supply(task).thenMain(...)` is the fluent form for a query that is not tied to a player.
+
+### Thread checks
+`org.xcore.plugin.concurrent.GameThread` guards code that must run on the game thread:
+`GameThread.require(site)` throws, `GameThread.report(site)` counts the violation and logs it once per
+site so a production server keeps serving. XCore's tests run with `-Dxcore.strictThreads=true`,
+which makes `report()` throw, so a regression fails the build. Without Arc every thread counts as
+the game thread: a test proves a thread rule only if it calls `GameThread.setGameThreadOverride`.
+In XCore, MongoDB is not read or written on the game thread at all, including at round end and
+in menus; keep it that way.
 
 ### 3. Ingress & Security Handshakes
 Security checks in `IngressCheck` (e.g. in `xcore-sentinel`) must evaluate in ≤ 50 nanoseconds in memory using local Trie/CIDR tables (`SubnetTable`). Never perform remote database lookups inside the connection handshake hook.
