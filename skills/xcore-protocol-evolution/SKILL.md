@@ -27,10 +27,12 @@ The protocol lives in `protocol/` of the [xcore](https://github.com/XCore-mindus
    ```bash
    uv run python scripts/validate-generation.py
    uv run python scripts/validate-generated-models.py
-   git diff --exit-code -- .          # generated output must be committed
    uv run pytest
    (cd .. && ./gradlew :protocol:test)
    ```
+   Then commit the spec, the fixtures and every generated file, new ones included
+   (`git status --short -- .` lists them). CI regenerates and runs `git diff --exit-code -- .`
+   on the committed tree, so any generated output left uncommitted fails there.
 
 5. **Version and changelog**: bump `version` in `protocol/pyproject.toml` (Java and Python share it) and add an entry to `protocol/CHANGELOG.md`; a breaking change says which side must be upgraded first. A release is the tag `protocol/vX.Y.Z`.
 

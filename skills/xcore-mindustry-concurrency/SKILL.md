@@ -43,8 +43,10 @@ injected `org.xcore.plugin.concurrent.Async` bean:
 ```java
 // A blocking query runs on the bounded StorageExecutor (virtual threads behind a semaphore).
 // The continuation runs on the main thread, and only while the same player is still online.
+// Read entity fields on the game thread first: the query itself runs off it.
+String uuid = player.uuid();
 async.forPlayer(player,
-        () -> statsRepository.findProfile(player.uuid()),
+        () -> statsRepository.findProfile(uuid),
         (p, profile) -> uiService.showProfileMenu(p, profile),
         (p, error) -> p.sendMessage("[scarlet]Failed to load profile."));
 
