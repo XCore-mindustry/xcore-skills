@@ -34,6 +34,16 @@ That means when writing new beans for this ecosystem:
 - use `Provider<T>` only when a real lazy/cycle need exists
 - avoid field injection unless there is a compelling technical reason
 
+The repository's `CLAUDE.md` sets the rules that go with this, and
+`plugins/xcore/src/test/java/org/xcore/plugin/ArchitectureRulesTest.java` enforces the first:
+
+- a `@Singleton` has exactly one constructor; prefer Lombok `@RequiredArgsConstructor` over a
+  hand-written one;
+- tests never get their own constructor, setter or `protected` hook in production code. Build the
+  class with mocks, or through a `<Class>Fixture` in the test sources (see `MapServiceFixture`);
+- no null checks on injected dependencies: injected beans are never null in production, so a test
+  that passes null is the thing to fix.
+
 ## 3. Factory beans own external/configured resources
 
 XCore uses `@Factory` heavily for:
